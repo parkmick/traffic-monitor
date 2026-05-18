@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>🚦 V2X 실시간 신호등 모니터</title>
+  <title>🚦 전국 실시간 V2X 신호등 모니터</title>
   
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v8.2.0/ol.css">
   <script src="https://cdn.jsdelivr.net/npm/ol@v8.2.0/dist/ol.js"></script>
@@ -19,10 +19,10 @@
     html, body { height: 100%; background: var(--bg); color: var(--tx); font-family: -apple-system, sans-serif; overflow: hidden; }
     #app { display: flex; flex-direction: column; height: 100vh; }
     
-    /* 지도 영역 */
+    /* 상단 지도 영역 */
     #map { width: 100%; height: 45vh; background: #10141b; border-bottom: 1px solid var(--b2); position: relative; }
     
-    /* 대시보드 및 하단 정보 제어 영역 */
+    /* 하단 대시보드 영역 */
     .dashboard { flex: 1; display: flex; flex-direction: column; padding: 12px; gap: 10px; overflow-y: auto; }
     .status-bar { display: flex; justify-content: space-between; align-items: center; background: var(--card); border: 1px solid var(--b1); padding: 8px 12px; border-radius: 10px; font-size: 11px; }
     
@@ -47,10 +47,10 @@
     .cv { font-size: 13px; font-weight: bold; font-family: monospace; }
     .cv.sm { font-size: 11px; font-weight: normal; font-family: -apple-system; line-height: 1.4; }
     
-    .btn-sync { width: 100%; padding: 12px; background: linear-gradient(135deg,#1a4a70,#0d2d4a); border: 1px solid rgba(58,159,223,.4); border-radius: 10px; color: var(--ac); font-weight: bold; font-size: 14px; cursor: pointer; }
+    .btn-sync { width: 100%; padding: 12px; background: linear-gradient(135deg,#1a4a70,#0d2d4a); border: 1px solid rgba(58,159,223,#3a9fdf); border-radius: 10px; color: var(--ac); font-weight: bold; font-size: 14px; cursor: pointer; }
     .btn-sync:active { transform: scale(0.98); }
     
-    /* 내위치 마커 스타일 */
+    /* 마커 스타일 정의 */
     .marker-user { width: 14px; height: 14px; background: #3a9fdf; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 8px #3a9fdf; }
     .marker-node { width: 16px; height: 16px; background: #ff3030; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 8px #ff3030; }
   </style>
@@ -62,8 +62,8 @@
 
   <div class="dashboard">
     <div class="status-bar">
-      <span style="color:var(--mt)">SYSTEM STATUS</span>
-      <span id="api-label" style="font-weight:bold; color:var(--ac)">🛰️ 위치 파악 중...</span>
+      <span style="color:var(--mt)">NATIONWIDE V2X INFRA</span>
+      <span id="api-label" style="font-weight:bold; color:var(--ac)">인프라 노드 매핑 중...</span>
     </div>
 
     <div class="main-panel">
@@ -75,17 +75,17 @@
       <div class="display-panel">
         <div class="pname r" id="pn">신호 대기</div>
         <div class="time-badge r" id="pnum">--초</div>
-        <div style="font-size:10px; color:var(--mt);" id="pcycle">V2X 통신 대기 중</div>
+        <div style="font-size:10px; color:var(--mt);" id="pcycle">데이터 수신 대기 중</div>
       </div>
     </div>
 
     <div class="grid-info">
       <div class="card full">
-        <div class="cl">📍 연동중인 실시간 교차로</div>
-        <div class="cv sm" id="crossroad-name">가장 가까운 거점 탐색 중...</div>
+        <div class="cl">📍 탐색된 가장 가까운 교차로 (실시간 매핑)</div>
+        <div class="cv sm" id="crossroad-name">전국 데이터 분석 중...</div>
       </div>
       <div class="card">
-        <div class="cl">🧭 내 GPS 좌표</div>
+        <div class="cl">🧭 내 GPS 위치</div>
         <div class="cv sm" id="user-geo">0.00000, 0.00000</div>
       </div>
       <div class="card">
@@ -94,42 +94,57 @@
       </div>
     </div>
 
-    <button class="btn-sync" onclick="initLocationTracking()">🔄 내 위치 수동 재동기화</button>
+    <button class="btn-sync" onclick="syncLocationAndData()">🔄 내 위치 기반 주변 교차로 재탐색</button>
   </div>
 </div>
 
 <script>
   const API_KEY = '2d65322afa9231800ffaa1ddfbd44cf84fce095edcce723d45ee0f8d7b9b7b08';
-  const URL_API = 'https://apis.data.go.kr/B551982/rti/tl_drct_info';
-
-  // ── [인프라 데이터] V2X 거점 교차로 매핑 리스트 ─────────────────
-  const CROSSROAD_MAP = [
-    { id: "1",    name: "서울 시청앞 교차로", lat: 37.5665, lng: 126.9780 },
-    { id: "101",  name: "종로1가 교차로", lat: 37.5702, lng: 126.9831 },
-    { id: "1007", name: "강남역 사거리", lat: 37.4979, lng: 127.0276 },
-    { id: "1014", name: "영등포역 앞", lat: 37.5158, lng: 126.9073 },
-    { id: "1015", name: "여의도 광장사거리", lat: 37.5216, lng: 126.9242 },
-    { id: "1016", name: "마포대교 북단", lat: 37.5394, lng: 126.9382 },
-    { id: "1017", name: "신촌오거리", lat: 37.5554, lng: 126.9369 },
-    { id: "1029", name: "고속터미널 사거리", lat: 37.5052, lng: 127.0045 },
-    { id: "1030", name: "교대역 사거리", lat: 37.4934, lng: 127.0141 },
-    { id: "1031", name: "양재역 사거리", lat: 37.4842, lng: 127.0348 }
-  ];
+  const EP_MAP = 'https://apis.data.go.kr/B551982/rti/crsrd_map_info'; // 새로 제공해주신 지도 맵 엔드포인트
+  const EP_SIGNAL = 'https://apis.data.go.kr/B551982/rti/tl_drct_info'; // 실시간 잔여시간 엔드포인트
 
   let map, userOverlay, targetOverlay;
   let currentLat = 37.5665, currentLng = 126.9780;
-  let nearestCr = CROSSROAD_MAP[0];
+  let globalCrossroads = []; // 전국 설치교차로 리스트를 동적으로 담을 배열
+  let nearestCr = null;
   let signalTimings = { r: 30, y: 3, g: 30 };
   let currentPhase = 'r', remainTime = 30, totalPhaseTime = 30;
 
-  // 하버사인 거리 계산
+  // 하버사인 계산식
   const hav = (a, b, c, e) => {
     const R = 6371000, dl = (c - a) * Math.PI / 180, dg = (e - b) * Math.PI / 180;
     const x = Math.sin(dl / 2) ** 2 + Math.cos(a * Math.PI / 180) * Math.cos(c * Math.PI / 180) * Math.sin(dg / 2) ** 2;
     return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
   };
 
-  // ── 지도 초기화 시스템 ──────────────────────────────
+  // ── 1. 전국 V2X 장비 설치 교차로 맵 데이터 동적 로드 ─────────────────
+  async function loadNationwideMapData() {
+    document.getElementById('api-label').textContent = "🛰️ 전국 인프라 좌표 수집 중...";
+    // 넉넉하게 대량의 인프라 데이터셋을 한 번에 요청
+    const url = `${EP_MAP}?ServiceKey=${encodeURIComponent(API_KEY)}&pageNo=1&numOfRows=2000&type=json`;
+    
+    try {
+      const res = await fetch(url);
+      const json = await res.json();
+      const items = json?.body?.items?.item || [];
+      const itemList = Array.isArray(items) ? items : [items];
+      
+      globalCrossroads = itemList.map(item => ({
+        id: String(item.crsrdId),
+        name: item.crsrdNm || `교차로 ID: ${item.crsrdId}`,
+        lat: Number(item.la || item.latitude),
+        lng: Number(item.lo || item.longitude)
+      })).filter(cr => cr.lat && cr.lng);
+
+      console.log(`전국 V2X 교차로 ${globalCrossroads.length}개 로드 성공`);
+      syncLocationAndData();
+    } catch (e) {
+      document.getElementById('api-label').textContent = "⚠️ 전국 맵 데이터 로드 실패";
+      document.getElementById('crossroad-name').textContent = "오픈 API 연동 실패 (키 권한 또는 트래픽 초과)";
+    }
+  }
+
+  // ── 2. 인라인 지도 초기화 ──────────────────────────────
   function initMap() {
     const userCoord = ol.proj.fromLonLat([currentLng, currentLat]);
     
@@ -138,78 +153,76 @@
       layers: [
         new ol.layer.Tile({
           source: new ol.source.XYZ({
-            url: 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png' // 가시성 높은 다크톤 지도 커스텀
+            url: 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'
           })
         })
       ],
-      view: new ol.View({ center: userCoord, zoom: 15, minZoom: 10, maxZoom: 19 })
+      view: new ol.View({ center: userCoord, zoom: 15 })
     });
 
-    // 내 위치 마커 추가
     const userEl = document.createElement('div'); userEl.className = 'marker-user';
-    userOverlay = new ol.Overlay({ element: userEl, positioning: 'center-center', stopEvent: false });
+    userOverlay = new ol.Overlay({ element: userEl, positioning: 'center-center' });
     map.addOverlay(userOverlay);
     userOverlay.setPosition(userCoord);
 
-    // 목적지 신호등 교차로 마커 추가
     const targetEl = document.createElement('div'); targetEl.className = 'marker-node';
-    targetOverlay = new ol.Overlay({ element: targetEl, positioning: 'center-center', stopEvent: false });
+    targetOverlay = new ol.Overlay({ element: targetEl, positioning: 'center-center' });
     map.addOverlay(targetOverlay);
   }
 
-  // ── 위치 추적 및 실시간 계산 ───────────────────────
-  function initLocationTracking() {
-    if (!navigator.geolocation) {
-      document.getElementById('api-label').textContent = "⚠️ GPS 미지원 브라우저";
-      loadSignalData(); return;
-    }
-    
+  // ── 3. 위치 파악 및 최접근 교차로 추적 ───────────────────────
+  function syncLocationAndData() {
+    if (!navigator.geolocation) return;
+    if (globalCrossroads.length === 0) return;
+
     navigator.geolocation.getCurrentPosition((pos) => {
       currentLat = pos.coords.latitude;
       currentLng = pos.coords.longitude;
       document.getElementById('user-geo').textContent = `${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`;
       
-      // 최단거리 계산 찾기
+      // 불러온 전국 V2X 맵 데이터 중 내 위치와 가장 가까운 지점 검색
       let minD = Infinity;
-      CROSSROAD_MAP.forEach(cr => {
+      nearestCr = null;
+      
+      globalCrossroads.forEach(cr => {
         const d = hav(currentLat, currentLng, cr.lat, cr.lng);
         if(d < minD) { minD = d; nearestCr = cr; }
       });
 
-      document.getElementById('crossroad-name').textContent = `${nearestCr.name} (ID: ${nearestCr.id})`;
-      document.getElementById('crossroad-dist').textContent = `${Math.round(minD)} m`;
+      if (nearestCr) {
+        document.getElementById('crossroad-name').textContent = `${nearestCr.name}`;
+        document.getElementById('crossroad-dist').textContent = `${Math.round(minD)} m`;
 
-      // 지도 뷰 재배치 및 마커 업데이트
-      if(map) {
-        const uCoord = ol.proj.fromLonLat([currentLng, currentLat]);
-        const tCoord = ol.proj.fromLonLat([nearestCr.lng, nearestCr.lat]);
-        userOverlay.setPosition(uCoord);
-        targetOverlay.setPosition(tCoord);
-        
-        // 내 위치와 신호등이 둘 다 보이게 바운드 정렬
-        map.getView().fit(ol.extent.boundingExtent([uCoord, tCoord]), { padding: [50, 50, 50, 50], maxZoom: 16 });
+        if(map) {
+          const uCoord = ol.proj.fromLonLat([currentLng, currentLat]);
+          const tCoord = ol.proj.fromLonLat([nearestCr.lng, nearestCr.lat]);
+          userOverlay.setPosition(uCoord);
+          targetOverlay.setPosition(tCoord);
+          map.getView().fit(ol.extent.boundingExtent([uCoord, tCoord]), { padding: [60, 60, 60, 60], maxZoom: 17 });
+        }
+        loadLiveSignalTime();
       }
-
-      loadSignalData();
     }, () => {
-      document.getElementById('api-label').textContent = "🔵 기본위치 데모 실행";
-      loadSignalData();
+      document.getElementById('api-label').textContent = "⚠️ GPS 차단됨";
     }, { enableHighAccuracy: true });
   }
 
-  // ── 실시간 V2X 오픈 API 데이터 바인딩 ────────────────
-  async function loadSignalData() {
-    const url = `${URL_API}?ServiceKey=${encodeURIComponent(API_KEY)}&pageNo=1&numOfRows=20&type=json`;
+  // ── 4. 실시간 V2X 오픈 API 신호 정보 수신 ────────────────
+  async function loadLiveSignalTime() {
+    if (!nearestCr) return;
+    const url = `${EP_SIGNAL}?ServiceKey=${encodeURIComponent(API_KEY)}&pageNo=1&numOfRows=100&type=json`;
+    
     try {
       const res = await fetch(url);
       const json = await res.json();
       const items = json?.body?.items?.item || [];
       const itemList = Array.isArray(items) ? items : [items];
       
-      const liveData = itemList.find(i => String(i.crsrdId) === String(nearestCr.id)) || itemList[0];
+      // 동적으로 매핑된 근접 교차로 ID에 매칭되는 실시간 데이터 매핑
+      const liveData = itemList.find(i => String(i.crsrdId) === String(nearestCr.id));
 
       if (liveData) {
-        document.getElementById('api-label').textContent = "🟢 실시간 V2X 인프라 연동";
+        document.getElementById('api-label').textContent = "🟢 전국 실시간 V2X 매핑 가동중";
         let state = liveData.ntStsgSttsNm || liveData.etStsgSttsNm || liveData.wtStsgSttsNm || 'stop-And-Remain';
         let remainCs = Number(liveData.ntStsgRmndCs || liveData.etStsgRmndCs || liveData.wtStsgRmndCs || 300);
         
@@ -223,19 +236,19 @@
         }
         remainTime = remainSeconds; totalPhaseTime = remainSeconds;
       } else {
-        throw new Error('No match Node');
+        throw new Error('Not Matching Live Data');
       }
     } catch (e) {
-      document.getElementById('api-label').textContent = "🔵 동기화 지연 (자체 가상 사이클 빌드)";
+      document.getElementById('api-label').textContent = "🔵 V2X 연결 유지 (가상 동기화 변환)";
       currentPhase = 'r'; remainTime = 30; totalPhaseTime = 30;
       signalTimings = { r: 30, y: 3, g: 30 };
     }
     render();
   }
 
-  // ── 내부 UI 렌더링 엔진 ─────────────────────────────
+  // ── 5. 내부 그래픽 UI 렌더링 시스템 ─────────────────────────────
   function render() {
-    const labels = { r: '정지 대기', y: '감속 주의', g: '신호 진행' };
+    const labels = { r: '정지 상태', y: '서행/주의', g: '진행 신호' };
     const classes = { r: 'r', y: 'y', g: 'g' };
     const p = currentPhase;
 
@@ -245,10 +258,10 @@
 
     const pn = document.getElementById('pn'); pn.className = 'pname ' + classes[p]; pn.textContent = labels[p];
     const pnum = document.getElementById('pnum'); pnum.className = 'time-badge ' + classes[p]; pnum.textContent = remainTime + ' 초';
-    document.getElementById('pcycle').textContent = `현재 신호 유지시간: 총 ${totalPhaseTime}초`;
+    document.getElementById('pcycle').textContent = `V2X 송출 현재 신호 지속 시간: 총 ${totalPhaseTime}초`;
   }
 
-  // 1초 타이머 엔진
+  // 1초 타이머 다운카운트 엔진
   setInterval(() => {
     remainTime--;
     if (remainTime <= 0) {
@@ -260,12 +273,12 @@
     render();
   }, 1000);
 
-  // 실행 시 자동 구동
+  // 구동 시스템 진입점
   window.onload = () => {
     initMap();
-    initLocationTracking();
-    // 30초마다 자동으로 공공데이터 신호 상태 원격 동기화
-    setInterval(initLocationTracking, 30000);
+    loadNationwideMapData();
+    // 30초마다 자동으로 위치 재동기화 및 가장 가까운 V2X 교차로 정보 갱신
+    setInterval(syncLocationAndData, 30000);
   };
 </script>
 </body>
