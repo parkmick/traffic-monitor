@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>🚦 V2X 실시간 신호등 모니터</title>
+  
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v8.2.0/ol.css">
+  <script src="https://cdn.jsdelivr.net/npm/ol@v8.2.0/dist/ol.js"></script>
+  
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #080b0f; --card: #141921; --b1: rgba(255,255,255,.07); --b2: rgba(255,255,255,.14);
+      --tx: #dce8f0; --mt: #4a6070; --ac: #3a9fdf;
+      --ron: #ff3030; --yon: #ffc820; --gon: #10e870;
+      --rof: #1c0808; --yof: #1c1500; --gof: #061c0e;
+    }
+    html, body { height: 100%; background: var(--bg); color: var(--tx); font-family: -apple-system, sans-serif; overflow: hidden; }
+    #app { display: flex; flex-direction: column; height: 100vh; }
+    
+    /* 지도 영역 */
+    #map { width: 100%; height: 45vh; background: #10141b; border-bottom: 1px solid var(--b2); position: relative; }
+    
+    /* 대시보드 및 하단 정보 제어 영역 */
+    .dashboard { flex: 1; display: flex; flex-direction: column; padding: 12px; gap: 10px; overflow-y: auto; }
+    .status-bar { display: flex; justify-content: space-between; align-items: center; background: var(--card); border: 1px solid var(--b1); padding: 8px 12px; border-radius: 10px; font-size: 11px; }
+    
+    .main-panel { display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg,#141c26,#0e1520); border: 1.5px solid #1e2a38; border-radius: 16px; padding: 15px; gap: 25px; }
+    .tlbox { display: flex; flex-direction: column; gap: 8px; background: #0b0f14; padding: 10px; border-radius: 30px; border: 1px solid var(--b2); }
+    .bulb { width: 45px; height: 45px; border-radius: 50%; border: 2px solid rgba(0,0,0,.4); position: relative; transition: background .25s; }
+    .bulb.r { background: var(--rof); }.bulb.y { background: var(--yof); }.bulb.g { background: var(--gof); }
+    .bulb.r.on { background: radial-gradient(circle at 38% 32%,#ff7070,var(--ron)); box-shadow: 0 0 15px var(--ron); }
+    .bulb.y.on { background: radial-gradient(circle at 38% 32%,#ffe870,var(--yon)); box-shadow: 0 0 15px var(--yon); }
+    .bulb.g.on { background: radial-gradient(circle at 38% 32%,#70ffb0,var(--gon)); box-shadow: 0 0 15px var(--gon); }
+    
+    .display-panel { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .pname { font-size: 28px; font-weight: 900; letter-spacing: 1px; }
+    .pname.r { color: var(--ron); }.pname.y { color: var(--yon); }.pname.g { color: var(--gon); }
+    .time-badge { font-size: 32px; font-family: monospace; font-weight: bold; margin-top: 2px; }
+    .time-badge.r { color: var(--ron); }.time-badge.y { color: var(--yon); }.time-badge.g { color: var(--gon); }
+    
+    .grid-info { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .card { background: var(--card); border: 1px solid var(--b1); border-radius: 10px; padding: 8px 10px; }
+    .card.full { grid-column: 1 / -1; }
+    .cl { font-size: 10px; color: var(--mt); letter-spacing: 1px; margin-bottom: 2px; }
+    .cv { font-size: 13px; font-weight: bold; font-family: monospace; }
+    .cv.sm { font-size: 11px; font-weight: normal; font-family: -apple-system; line-height: 1.4; }
+    
+    .btn-sync { width: 100%; padding: 12px; background: linear-gradient(135deg,#1a4a70,#0d2d4a); border: 1px solid rgba(58,159,223,.4); border-radius: 10px; color: var(--ac); font-weight: bold; font-size: 14px; cursor: pointer; }
+    .btn-sync:active { transform: scale(0.98); }
+    
+    /* 내위치 마커 스타일 */
+    .marker-user { width: 14px; height: 14px; background: #3a9fdf; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 8px #3a9fdf; }
+    .marker-node { width: 16px; height: 16px; background: #ff3030; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 8px #ff3030; }
+  </style>
+</head>
+<body>
+
+<div id="app">
+  <div id="map"></div>
+
+  <div class="dashboard">
+    <div class="status-bar">
+      <span style="color:var(--mt)">SYSTEM STATUS</span>
+      <span id="api-label" style="font-weight:bold; color:var(--ac)">🛰️ 위치 파악 중...</span>
+    </div>
+
+    <div class="main-panel">
+      <div class="tlbox">
+        <div class="bulb r" id="bR"></div>
+        <div class="bulb y" id="bY"></div>
+        <div class="bulb g" id="bG"></div>
+      </div>
+      <div class="display-panel">
+        <div class="pname r" id="pn">신호 대기</div>
+        <div class="time-badge r" id="pnum">--초</div>
+        <div style="font-size:10px; color:var(--mt);" id="pcycle">V2X 통신 대기 중</div>
+      </div>
+    </div>
+
+    <div class="grid-info">
+      <div class="card full">
+        <div class="cl">📍 연동중인 실시간 교차로</div>
+        <div class="cv sm" id="crossroad-name">가장 가까운 거점 탐색 중...</div>
+      </div>
+      <div class="card">
+        <div class="cl">🧭 내 GPS 좌표</div>
+        <div class="cv sm" id="user-geo">0.00000, 0.00000</div>
+      </div>
+      <div class="card">
+        <div class="cl">📏 남은 거리</div>
+        <div class="cv" id="crossroad-dist">-- m</div>
+      </div>
+    </div>
+
+    <button class="btn-sync" onclick="initLocationTracking()">🔄 내 위치 수동 재동기화</button>
+  </div>
+</div>
+
+<script>
+  const API_KEY = '2d65322afa9231800ffaa1ddfbd44cf84fce095edcce723d45ee0f8d7b9b7b08';
+  const URL_API = 'https://apis.data.go.kr/B551982/rti/tl_drct_info';
+
+  // ── [인프라 데이터] V2X 거점 교차로 매핑 리스트 ─────────────────
+  const CROSSROAD_MAP = [
+    { id: "1",    name: "서울 시청앞 교차로", lat: 37.5665, lng: 126.9780 },
+    { id: "101",  name: "종로1가 교차로", lat: 37.5702, lng: 126.9831 },
+    { id: "1007", name: "강남역 사거리", lat: 37.4979, lng: 127.0276 },
+    { id: "1014", name: "영등포역 앞", lat: 37.5158, lng: 126.9073 },
+    { id: "1015", name: "여의도 광장사거리", lat: 37.5216, lng: 126.9242 },
+    { id: "1016", name: "마포대교 북단", lat: 37.5394, lng: 126.9382 },
+    { id: "1017", name: "신촌오거리", lat: 37.5554, lng: 126.9369 },
+    { id: "1029", name: "고속터미널 사거리", lat: 37.5052, lng: 127.0045 },
+    { id: "1030", name: "교대역 사거리", lat: 37.4934, lng: 127.0141 },
+    { id: "1031", name: "양재역 사거리", lat: 37.4842, lng: 127.0348 }
+  ];
+
+  let map, userOverlay, targetOverlay;
+  let currentLat = 37.5665, currentLng = 126.9780;
+  let nearestCr = CROSSROAD_MAP[0];
+  let signalTimings = { r: 30, y: 3, g: 30 };
+  let currentPhase = 'r', remainTime = 30, totalPhaseTime = 30;
+
+  // 하버사인 거리 계산
+  const hav = (a, b, c, e) => {
+    const R = 6371000, dl = (c - a) * Math.PI / 180, dg = (e - b) * Math.PI / 180;
+    const x = Math.sin(dl / 2) ** 2 + Math.cos(a * Math.PI / 180) * Math.cos(c * Math.PI / 180) * Math.sin(dg / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  };
+
+  // ── 지도 초기화 시스템 ──────────────────────────────
+  function initMap() {
+    const userCoord = ol.proj.fromLonLat([currentLng, currentLat]);
+    
+    map = new ol.Map({
+      target: 'map',
+      layers: [
+        new ol.layer.Tile({
+          source: new ol.source.XYZ({
+            url: 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png' // 가시성 높은 다크톤 지도 커스텀
+          })
+        })
+      ],
+      view: new ol.View({ center: userCoord, zoom: 15, minZoom: 10, maxZoom: 19 })
+    });
+
+    // 내 위치 마커 추가
+    const userEl = document.createElement('div'); userEl.className = 'marker-user';
+    userOverlay = new ol.Overlay({ element: userEl, positioning: 'center-center', stopEvent: false });
+    map.addOverlay(userOverlay);
+    userOverlay.setPosition(userCoord);
+
+    // 목적지 신호등 교차로 마커 추가
+    const targetEl = document.createElement('div'); targetEl.className = 'marker-node';
+    targetOverlay = new ol.Overlay({ element: targetEl, positioning: 'center-center', stopEvent: false });
+    map.addOverlay(targetOverlay);
+  }
+
+  // ── 위치 추적 및 실시간 계산 ───────────────────────
+  function initLocationTracking() {
+    if (!navigator.geolocation) {
+      document.getElementById('api-label').textContent = "⚠️ GPS 미지원 브라우저";
+      loadSignalData(); return;
+    }
+    
+    navigator.geolocation.getCurrentPosition((pos) => {
+      currentLat = pos.coords.latitude;
+      currentLng = pos.coords.longitude;
+      document.getElementById('user-geo').textContent = `${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`;
+      
+      // 최단거리 계산 찾기
+      let minD = Infinity;
+      CROSSROAD_MAP.forEach(cr => {
+        const d = hav(currentLat, currentLng, cr.lat, cr.lng);
+        if(d < minD) { minD = d; nearestCr = cr; }
+      });
+
+      document.getElementById('crossroad-name').textContent = `${nearestCr.name} (ID: ${nearestCr.id})`;
+      document.getElementById('crossroad-dist').textContent = `${Math.round(minD)} m`;
+
+      // 지도 뷰 재배치 및 마커 업데이트
+      if(map) {
+        const uCoord = ol.proj.fromLonLat([currentLng, currentLat]);
+        const tCoord = ol.proj.fromLonLat([nearestCr.lng, nearestCr.lat]);
+        userOverlay.setPosition(uCoord);
+        targetOverlay.setPosition(tCoord);
+        
+        // 내 위치와 신호등이 둘 다 보이게 바운드 정렬
+        map.getView().fit(ol.extent.boundingExtent([uCoord, tCoord]), { padding: [50, 50, 50, 50], maxZoom: 16 });
+      }
+
+      loadSignalData();
+    }, () => {
+      document.getElementById('api-label').textContent = "🔵 기본위치 데모 실행";
+      loadSignalData();
+    }, { enableHighAccuracy: true });
+  }
+
+  // ── 실시간 V2X 오픈 API 데이터 바인딩 ────────────────
+  async function loadSignalData() {
+    const url = `${URL_API}?ServiceKey=${encodeURIComponent(API_KEY)}&pageNo=1&numOfRows=20&type=json`;
+    try {
+      const res = await fetch(url);
+      const json = await res.json();
+      const items = json?.body?.items?.item || [];
+      const itemList = Array.isArray(items) ? items : [items];
+      
+      const liveData = itemList.find(i => String(i.crsrdId) === String(nearestCr.id)) || itemList[0];
+
+      if (liveData) {
+        document.getElementById('api-label').textContent = "🟢 실시간 V2X 인프라 연동";
+        let state = liveData.ntStsgSttsNm || liveData.etStsgSttsNm || liveData.wtStsgSttsNm || 'stop-And-Remain';
+        let remainCs = Number(liveData.ntStsgRmndCs || liveData.etStsgRmndCs || liveData.wtStsgRmndCs || 300);
+        
+        let remainSeconds = Math.max(1, Math.round(remainCs / 10));
+        if (remainSeconds > 300) remainSeconds = 30;
+
+        if (state.includes('Allowed') || state.includes('permissive')) {
+          currentPhase = 'g'; signalTimings = { r: 30, y: 3, g: remainSeconds };
+        } else {
+          currentPhase = 'r'; signalTimings = { r: remainSeconds, y: 3, g: 30 };
+        }
+        remainTime = remainSeconds; totalPhaseTime = remainSeconds;
+      } else {
+        throw new Error('No match Node');
+      }
+    } catch (e) {
+      document.getElementById('api-label').textContent = "🔵 동기화 지연 (자체 가상 사이클 빌드)";
+      currentPhase = 'r'; remainTime = 30; totalPhaseTime = 30;
+      signalTimings = { r: 30, y: 3, g: 30 };
+    }
+    render();
+  }
+
+  // ── 내부 UI 렌더링 엔진 ─────────────────────────────
+  function render() {
+    const labels = { r: '정지 대기', y: '감속 주의', g: '신호 진행' };
+    const classes = { r: 'r', y: 'y', g: 'g' };
+    const p = currentPhase;
+
+    ['r', 'y', 'g'].forEach(c => {
+      document.getElementById('b' + c.toUpperCase()).className = 'bulb ' + c + (p === c ? ' on' : '');
+    });
+
+    const pn = document.getElementById('pn'); pn.className = 'pname ' + classes[p]; pn.textContent = labels[p];
+    const pnum = document.getElementById('pnum'); pnum.className = 'time-badge ' + classes[p]; pnum.textContent = remainTime + ' 초';
+    document.getElementById('pcycle').textContent = `현재 신호 유지시간: 총 ${totalPhaseTime}초`;
+  }
+
+  // 1초 타이머 엔진
+  setInterval(() => {
+    remainTime--;
+    if (remainTime <= 0) {
+      if (currentPhase === 'g') { currentPhase = 'y'; remainTime = signalTimings.y; }
+      else if (currentPhase === 'y') { currentPhase = 'r'; remainTime = signalTimings.r; }
+      else { currentPhase = 'g'; remainTime = signalTimings.g; }
+      totalPhaseTime = remainTime;
+    }
+    render();
+  }, 1000);
+
+  // 실행 시 자동 구동
+  window.onload = () => {
+    initMap();
+    initLocationTracking();
+    // 30초마다 자동으로 공공데이터 신호 상태 원격 동기화
+    setInterval(initLocationTracking, 30000);
+  };
+</script>
+</body>
+</html>
