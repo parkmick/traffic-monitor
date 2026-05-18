@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>🚦 전국 실시간 V2X 듀얼 신호 모니터</title>
+  <title>🚦 전국 실시간 V2X 통합 신호 모니터</title>
   
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v8.2.0/ol.css">
   <script src="https://cdn.jsdelivr.net/npm/ol@v8.2.0/dist/ol.js"></script>
@@ -20,32 +20,42 @@
     #app { display: flex; flex-direction: column; height: 100vh; }
     
     /* 상단 지도 */
-    #map { width: 100%; height: 40vh; background: #10141b; border-bottom: 1px solid var(--b2); position: relative; }
+    #map { width: 100%; height: 38vh; background: #10141b; border-bottom: 1px solid var(--b2); position: relative; }
     
     /* 하단 대시보드 */
     .dashboard { flex: 1; display: flex; flex-direction: column; padding: 12px; gap: 8px; overflow-y: auto; }
     .status-bar { display: flex; justify-content: space-between; align-items: center; background: var(--card); border: 1px solid var(--b1); padding: 6px 12px; border-radius: 8px; font-size: 11px; }
     
-    /* 듀얼 신호등 보드 */
-    .dual-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .signal-card { background: linear-gradient(180deg,#141c26,#0e1520); border: 1.5px solid #1e2a38; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    /* ── [변경] 가로형 통합 4색 신호등 커스텀 외관 ── */
+    .traffic-light-container { display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0f131a; border: 2px solid #232d3d; padding: 16px; border-radius: 16px; gap: 12px; }
     
-    .tlbox { display: flex; gap: 6px; background: #0b0f14; padding: 6px 12px; border-radius: 20px; border: 1px solid var(--b2); }
-    .bulb { width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,.4); position: relative; transition: background .2s; }
-    .bulb::after { content: ''; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: bold; color: rgba(255,255,255,0.2); }
-    /* 좌회전 화살표 표시 */
-    .bulb.l-arrow.on::after { content: '←'; color: #fff; text-shadow: 0 0 5px #fff; }
+    .traffic-light-housing { display: flex; background: linear-gradient(180deg, #181d26, #0a0d14); border: 3px solid #2d3748; border-radius: 40px; padding: 8px 16px; gap: 14px; box-shadow: inset 0 4px 10px rgba(0,0,0,0.8), 0 4px 15px rgba(0,0,0,0.5); position: relative; }
     
-    .bulb.r { background: var(--rof); }.bulb.y { background: var(--yof); }.bulb.g { background: var(--gof); }
-    .bulb.r.on { background: radial-gradient(circle at 38% 32%,#ff7070,var(--ron)); box-shadow: 0 0 12px var(--ron); }
-    .bulb.y.on { background: radial-gradient(circle at 38% 32%,#ffe870,var(--yon)); box-shadow: 0 0 12px var(--yon); }
-    .bulb.g.on { background: radial-gradient(circle at 38% 32%,#70ffb0,var(--gon)); box-shadow: 0 0 12px var(--gon); }
+    .light-wrapper { display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; }
     
-    .sig-title { font-size: 11px; color: var(--mt); font-weight: bold; letter-spacing: 1px; text-transform: uppercase; }
-    .pname { font-size: 18px; font-weight: 800; }
-    .pname.r { color: var(--ron); }.pname.y { color: var(--yon); }.pname.g { color: var(--gon); }
-    .time-badge { font-size: 24px; font-family: monospace; font-weight: bold; }
-    .time-badge.r { color: var(--ron); }.time-badge.y { color: var(--yon); }.time-badge.g { color: var(--gon); }
+    .bulb { width: 52px; height: 52px; border-radius: 50%; border: 3px solid #12161f; position: relative; transition: background .2s, box-shadow .2s; background: #181c24; }
+    /* 안쪽 빛 가림막 음영 효과 */
+    .bulb::before { content: ''; position: absolute; top: 4px; left: 6px; width: 14px; height: 8px; background: rgba(255,255,255,0.08); border-radius: 50%; transform: rotate(-20deg); }
+    
+    /* 각 전구별 꺼져있을 때의 기본 색상 */
+    .bulb.r { background: var(--rof); }
+    .bulb.y { background: var(--yof); }
+    .bulb.l { background: var(--gof); }
+    .bulb.g { background: var(--gof); }
+    
+    /* 각 전구별 켜졌을 때 활성화 효과 */
+    .bulb.r.on { background: radial-gradient(circle at 35% 35%, #ff6b6b, var(--ron)); box-shadow: 0 0 20px 6px rgba(255,48,48,0.6); }
+    .bulb.y.on { background: radial-gradient(circle at 35% 35%, #fff385, var(--yon)); box-shadow: 0 0 20px 6px rgba(255,200,32,0.6); }
+    .bulb.l.on { background: radial-gradient(circle at 35% 35%, #6bffd3, var(--gon)); box-shadow: 0 0 20px 6px rgba(16,232,112,0.5); }
+    .bulb.g.on { background: radial-gradient(circle at 35% 35%, #70ffb0, var(--gon)); box-shadow: 0 0 20px 6px rgba(16,232,112,0.5); }
+    
+    /* 좌회전 화살표 폰트 및 렌더링 형태 */
+    .bulb.l::after { content: '←'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 900; color: rgba(255,255,255,0.04); font-family: sans-serif; }
+    .bulb.l.on::after { color: #ffffff; text-shadow: 0 0 8px #ffffff; }
+    
+    /* 전구 밑 잔여시간 텍스트 */
+    .light-timer { font-family: monospace; font-size: 13px; font-weight: bold; color: var(--mt); min-height: 16px; }
+    .light-timer.active { color: #ffffff; text-shadow: 0 0 5px rgba(255,255,255,0.5); }
     
     /* 정보 그리드 */
     .grid-info { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -55,7 +65,7 @@
     .cv { font-size: 12px; font-weight: bold; font-family: monospace; }
     .cv.sm { font-size: 11px; font-weight: normal; font-family: -apple-system; }
     
-    .btn-sync { width: 100%; padding: 10px; background: linear-gradient(135deg,#1a4a70,#0d2d4a); border: 1px solid rgba(58,159,223,#3a9fdf); border-radius: 8px; color: var(--ac); font-weight: bold; font-size: 13px; cursor: pointer; }
+    .btn-sync { width: 100%; padding: 11px; background: linear-gradient(135deg,#1a4a70,#0d2d4a); border: 1px solid rgba(58,159,223,#3a9fdf); border-radius: 8px; color: var(--ac); font-weight: bold; font-size: 13px; cursor: pointer; }
     .btn-sync:active { transform: scale(0.98); }
     
     .marker-user { width: 14px; height: 14px; background: #3a9fdf; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 8px #3a9fdf; }
@@ -73,27 +83,24 @@
       <span id="api-label" style="font-weight:bold; color:var(--mt)">인프라 노드 연결 대기</span>
     </div>
 
-    <div class="dual-panel">
-      <div class="signal-card">
-        <div class="sig-title">Straight Signal</div>
-        <div class="tlbox">
-          <div class="bulb r" id="s_bR"></div>
-          <div class="bulb y" id="s_bY"></div>
-          <div class="bulb g" id="s_bG"></div>
+    <div class="traffic-light-container">
+      <div class="traffic-light-housing">
+        <div class="light-wrapper">
+          <div class="bulb r" id="b_R"></div>
+          <div class="light-timer" id="t_R">--</div>
         </div>
-        <div class="pname r" id="s_pn">대기</div>
-        <div class="time-badge r" id="s_pnum">--초</div>
-      </div>
-      
-      <div class="signal-card">
-        <div class="sig-title">Left Turn Signal</div>
-        <div class="tlbox">
-          <div class="bulb r" id="l_bR"></div>
-          <div class="bulb y" id="l_bY"></div>
-          <div class="bulb g l-arrow" id="l_bG"></div>
+        <div class="light-wrapper">
+          <div class="bulb y" id="b_Y"></div>
+          <div class="light-timer" id="t_Y">--</div>
         </div>
-        <div class="pname r" id="l_pn">대기</div>
-        <div class="time-badge r" id="l_pnum">--초</div>
+        <div class="light-wrapper">
+          <div class="bulb l" id="b_L"></div>
+          <div class="light-timer" id="t_L">--</div>
+        </div>
+        <div class="light-wrapper">
+          <div class="bulb g" id="b_G"></div>
+          <div class="light-timer" id="t_G">--</div>
+        </div>
       </div>
     </div>
 
@@ -107,7 +114,7 @@
         <div class="cv" id="crossroad-dist">-- m</div>
       </div>
       <div class="card">
-        <div class="cl">🕐 데이터 동기화</div>
+        <div class="cl">🕐 데이터 동기화 시각</div>
         <div class="cv sm" id="sync-time">--:--:--</div>
       </div>
     </div>
@@ -125,12 +132,12 @@
   let currentLat = 37.5665, currentLng = 126.9780, lastLat = null, lastLng = null;
   let globalCrossroads = [];
   let nearestCr = null;
-  let currentHeading = 'nt'; // 주행 방향 매핑 접두사 (기본값 북쪽: nt)
+  let currentHeading = 'nt'; 
 
-  // 직진(s) 및 좌회전(l) 타임 상태 제어 객체
+  // 직진(s) 및 좌회전(l) 동기화 타임 컨트롤러 데이터셋
   let sigState = {
-    s: { phase: 'r', rem: 30, tot: 30, def: {r:30, y:3, g:30} },
-    l: { phase: 'r', rem: 45, tot: 45, def: {r:45, y:3, g:15} }
+    s: { phase: 'r', rem: 30, def: {r:30, y:3, g:30} },
+    l: { phase: 'r', rem: 45, def: {r:45, y:3, g:15} }
   };
 
   const hav = (a, b, c, e) => {
@@ -139,7 +146,6 @@
     return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
   };
 
-  // 방향 서치 로직: 직전 GPS와 현재 GPS 각도를 계산하여 동서남북 판별
   function calculateHeading(lat1, lng1, lat2, lng2) {
     if (!lat1 || !lng1) return 'nt';
     const dLng = (lng2 - lng1) * Math.PI / 180;
@@ -196,7 +202,6 @@
       lastLat = currentLat; lastLng = currentLng;
       currentLat = pos.coords.latitude; currentLng = pos.coords.longitude;
       
-      // 진행 방향 추적 연산 호출
       currentHeading = calculateHeading(lastLat, lastLng, currentLat, currentLng);
 
       let minD = Infinity; nearestCr = null;
@@ -219,7 +224,6 @@
     }, null, { enableHighAccuracy: true });
   }
 
-  // ── [핵심 연산] 방향성 기반 직진/좌회전 정확도 싱크 매핑 ─────────────────
   async function loadLiveSignalTime() {
     if (!nearestCr) return;
     const url = `${EP_SIGNAL}?ServiceKey=${encodeURIComponent(API_KEY)}&pageNo=1&numOfRows=100&type=json`;
@@ -230,17 +234,16 @@
       const liveData = (Array.isArray(items) ? items : [items]).find(i => String(i.crsrdId) === String(nearestCr.id));
 
       if (liveData) {
-        document.getElementById('api-label').textContent = "🟢 실시간 V2X 수신 성공";
+        document.getElementById('api-label').textContent = "🟢 실시간 V2X 연동 중";
         document.getElementById('api-label').style.color = "var(--gon)";
         
-        // 내 주행 방향 접두사(currentHeading)를 결합하여 정확한 필드값 타겟 조준
-        let sState = liveData[`${currentHeading}StsgSttsNm`] || 'stop-And-Remain'; // 직진 상태 필드 추출
-        let sRemain = Number(liveData[`${currentHeading}StsgRmndCs`] || 300);       // 직진 잔여시간 필드 추출
+        let sState = liveData[`${currentHeading}StsgSttsNm`] || 'stop-And-Remain'; 
+        let sRemain = Number(liveData[`${currentHeading}StsgRmndCs`] || 300);       
         
-        let lState = liveData[`${currentHeading}LtsgSttsNm`] || 'stop-And-Remain'; // 좌회전 상태 필드 추출
-        let lRemain = Number(liveData[`${currentHeading}LtsgRmndCs`] || 450);       // 좌회전 잔여시간 필드 추출
+        let lState = liveData[`${currentHeading}LtsgSttsNm`] || 'stop-And-Remain'; 
+        let lRemain = Number(liveData[`${currentHeading}LtsgRmndCs`] || 450);       
 
-        // 1. 직진 연산 가공 (0.1초 단위 ➡️ 초 단위 변환 및 보정)
+        // 1. 직진 패킷 파싱
         let sSec = Math.max(1, Math.round(sRemain / 10));
         if (sSec > 300) sSec = 30;
         if (sState.includes('Allowed') || sState.includes('permissive')) {
@@ -250,9 +253,9 @@
         } else {
           sigState.s.phase = 'r'; sigState.s.def = { r: sSec, y: 3, g: 30 };
         }
-        sigState.s.rem = sSec; sigState.s.tot = sSec;
+        sigState.s.rem = sSec;
 
-        // 2. 좌회전 연산 가공
+        // 2. 좌회전 패킷 파싱
         let lSec = Math.max(1, Math.round(lRemain / 10));
         if (lSec > 300) lSec = 15;
         if (lState.includes('Allowed') || lState.includes('permissive')) {
@@ -262,36 +265,69 @@
         } else {
           sigState.l.phase = 'r'; sigState.l.def = { r: lSec, y: 3, g: 15 };
         }
-        sigState.l.rem = lSec; sigState.l.tot = lSec;
+        sigState.l.rem = lSec;
 
         const now = new Date();
         document.getElementById('sync-time').textContent = now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')+':'+now.getSeconds().toString().padStart(2,'0');
       }
     } catch (e) {
-      document.getElementById('api-label').textContent = "🔵 동기화 지연 (패킷 대기)";
+      document.getElementById('api-label').textContent = "🔵 오픈 API 데이터 패킷 대기";
       document.getElementById('api-label').style.color = "var(--ac)";
     }
     render();
   }
 
+  // ── [렌더링 리팩토링] 4색 단일 보드로 완벽하게 병합 출력 ─────────────────
   function render() {
-    const labels = { r: '정지 대기', y: '서행 주의', g: '신호 진행' };
-    const classes = { r: 'r', y: 'y', g: 'g' };
+    const s = sigState.s; // 직진 상태
+    const l = sigState.l; // 좌회전 상태
 
-    // 직진등 UI 바인딩
-    let s = sigState.s;
-    ['r', 'y', 'g'].forEach(c => { document.getElementById('s_b' + c.toUpperCase()).className = 'bulb ' + c + (s.phase === c ? ' on' : ''); });
-    document.getElementById('s_pn').className = 'pname ' + classes[s.phase]; document.getElementById('s_pn').textContent = labels[s.phase];
-    document.getElementById('s_pnum').className = 'time-badge ' + classes[s.phase]; document.getElementById('s_pnum').textContent = s.rem + ' 초';
+    // 1. 모든 전구 및 타이머 텍스트 리셋 오프 처리
+    ['R', 'Y', 'L', 'G'].forEach(id => {
+      document.getElementById('b_' + id).classList.remove('on');
+      const tEl = document.getElementById('t_' + id);
+      tEl.textContent = '';
+      tEl.className = 'light-timer';
+    });
 
-    // 좌회전등 UI 바인딩
-    let l = sigState.l;
-    ['r', 'y', 'g'].forEach(c => { document.getElementById('l_b' + c.toUpperCase()).className = 'bulb ' + c + (l.phase === c ? ' on' : '') + (c==='g'?' l-arrow':''); });
-    document.getElementById('l_pn').className = 'pname ' + classes[l.phase]; document.getElementById('l_pn').textContent = labels[l.phase];
-    document.getElementById('l_pnum').className = 'time-badge ' + classes[l.phase]; document.getElementById('l_pnum').textContent = l.rem + ' 초';
+    // 2. 실시간 상태 연산 결합에 맞춰 4색 보드 제어 매핑
+    
+    // CASE A: 직진도 빨간불, 좌회전도 빨간불인 경우 ➡️ 적색등(🔴) 점등
+    if (s.phase === 'r' && l.phase === 'r') {
+      document.getElementById('b_R').classList.add('on');
+      // 둘 중 타이머가 먼저 끝나는 짧은 대기시간 매핑 표시
+      const minRed = Math.min(s.rem, l.rem);
+      const tRed = document.getElementById('t_R');
+      tRed.textContent = minRed + 's';
+      tRed.classList.add('active');
+    }
+    
+    // CASE B: 직진 감속 황색 신호 활성화 ➡️ 황색등(🟡) 점등
+    if (s.phase === 'y') {
+      document.getElementById('b_Y').classList.add('on');
+      const tYel = document.getElementById('t_Y');
+      tYel.textContent = s.rem + 's';
+      tYel.classList.add('active');
+    }
+
+    // CASE C: 좌회전 진행 상태 활성화 ➡️ 좌회전 녹색 화살표등(⬅️) 점등
+    if (l.phase === 'g') {
+      document.getElementById('b_L').classList.add('on');
+      const tLeft = document.getElementById('t_L');
+      tLeft.textContent = l.rem + 's';
+      tLeft.classList.add('active');
+    }
+
+    // CASE D: 직진 진행 상태 활성화 ➡️ 우측 녹색 직진등(🟢) 점등
+    if (s.phase === 'g') {
+      document.getElementById('b_G').classList.add('on');
+      const tGreen = document.getElementById('t_G');
+      tGreen.textContent = s.rem + 's';
+      tGreen.classList.add('active');
+    }
   }
 
-  // 1초 타이머 다운카운트 트랙 엔진 (오차가 커지기 전에 10초마다 위치 및 API 데이터를 서버에서 가져와 리셋 보정)
+  // 내부 1초 타이머 다운카운트 트랙 엔진
   setInterval(() => {
     ['s', 'l'].forEach(k => {
       sigState[k].rem--;
@@ -300,7 +336,6 @@
         if (p === 'g') { sigState[k].phase = 'y'; sigState[k].rem = sigState[k].def.y; }
         else if (p === 'y') { sigState[k].phase = 'r'; sigState[k].rem = sigState[k].def.r; }
         else { sigState[k].phase = 'g'; sigState[k].rem = sigState[k].def.g; }
-        sigState[k].tot = sigState[k].rem;
       }
     });
     render();
@@ -309,7 +344,7 @@
   window.onload = () => {
     initMap();
     loadNationwideMapData();
-    // 데이터 틀어짐을 막기 위해 10초 주기로 위치 추적 및 실시간 신호 제어부 자동 동기화 가동
+    // 데이터 틀어짐 누적방지를 위한 10초 주기 자동 오차 정밀 보정
     setInterval(syncLocationAndData, 10000);
   };
 </script>
